@@ -40,6 +40,7 @@ export function SessionsScreen({
   return (
     <div className="sessions-screen" style={{
       padding: '1rem',
+      paddingTop: '45vh',
       paddingBottom: '6rem',
     }}>
       <div style={{

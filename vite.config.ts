@@ -10,40 +10,41 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon-192.svg', 'icon-512.svg', 'floyd-icon.svg'],
+      includeAssets: ['icon-192.png', 'icon-512.png', 'floyd-icon.png', 'mobile_background.png'],
       manifest: {
         name: 'Floyd Mobile',
         short_name: 'Floyd',
         description: 'AI Coding Assistant Mobile PWA',
-        theme_color: '#667eea',
-        background_color: '#667eea',
+        theme_color: '#2d0a0a',
+        background_color: '#1a1a1a',
         display: 'standalone',
         orientation: 'portrait',
         scope: '/',
         start_url: '/',
         icons: [
           {
-            src: '/icon-192.svg',
+            src: '/icon-192.png',
             sizes: '192x192',
-            type: 'image/svg+xml',
+            type: 'image/png',
             purpose: 'any maskable'
           },
           {
-            src: '/icon-512.svg',
+            src: '/icon-512.png',
             sizes: '512x512',
-            type: 'image/svg+xml',
+            type: 'image/png',
             purpose: 'any maskable'
           },
           {
-            src: '/floyd-icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: '/floyd-icon.png',
+            sizes: '1024x1024',
+            type: 'image/png',
             purpose: 'any maskable'
           }
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,PNG}'],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/api\.floyd\.ai\/.*/i,
