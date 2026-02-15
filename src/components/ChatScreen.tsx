@@ -62,22 +62,16 @@ export function ChatScreen({
           flex: 1,
           overflowY: showWelcome ? 'hidden' : 'auto',
           padding: '1rem',
-          paddingTop: showWelcome ? '0' : '45vh',
+          paddingTop: showWelcome ? '50vh' : '45vh',
           paddingBottom: showWelcome ? '0' : '10rem',
           height: '100vh',
-          position: showWelcome ? 'fixed' : 'relative',
-          top: showWelcome ? '0' : 'auto',
-          left: showWelcome ? '0' : 'auto',
-          right: showWelcome ? '0' : 'auto',
         }}
       >
         {showWelcome && (
           <div className="welcome-message" style={{
             textAlign: 'center',
             padding: '2rem 1rem',
-            paddingTop: '8rem',
             color: 'white',
-            position: 'relative',
           }}>
             <h2 style={{
               fontSize: '1.5rem',
