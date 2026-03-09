@@ -47,7 +47,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/api\.floyd\.ai\/.*/i,
+            urlPattern: /\/api\//i,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'floyd-api-cache',
@@ -73,7 +73,9 @@ export default defineConfig({
       '.ngrok-free.app',
       'ngrok-free.app',
       'localhost',
-      '.local'
+      '.local',
+      '.cloudflare.dev',
+      '.trycloudflare.com'
     ]
   }
 })
