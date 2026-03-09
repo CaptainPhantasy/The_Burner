@@ -1,7 +1,3 @@
-/**
- * React hook for Floyd API
- */
-
 import { useState, useCallback, useRef } from 'react'
 import { getApiClient, type FloydServerConfig } from '../api/client'
 import type {
@@ -12,26 +8,24 @@ import type {
 } from '../types/api'
 
 export interface UseFloydAPIResult {
-  // Connection state
   connected: boolean
   connecting: boolean
   health: HealthResponse | null
   error: string | null
-
-  // Data
   sessions: Session[]
   currentSession: Session | null
   providers: ProvidersResponse | null
-
-  // Chat state
   streaming: boolean
   streamingContent: string
   activeToolCalls: ToolCall[]
-
-  // Settings
   systemPrompt: string
-
-  // Methods
+  useFloyd4: boolean
+  toggleFloyd4Mode: (enabled: boolean) => void
+  floydConfig: { available: boolean; binaryPath: string; models: Array<{ id: string; name: string; flag: string }>; flags: Array<{ id: string; name: string; flag: string; description: string }>; defaultModel: string; defaultFlags: string[]; promptLoaded: boolean; activeSession: { sessionId: string; pid: number; uptime: number } | null } | null
+  getFloydConfig: () => Promise<any>
+  startFloyd4Chat: (options?: { model?: string; flags?: string[] }) => Promise<any>
+  sendFloydMessage: (message: string, options?: { model?: string; flags?: string[] }) => Promise<any>
+  stopFloyd4Chat: () => Promise<any>
   connect: (config?: FloydServerConfig) => Promise<void>
   disconnect: () => void
   createSession: () => Promise<Session | null>
@@ -61,15 +55,88 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
   const streamingContentRef = useRef('')
   const [activeToolCalls, setActiveToolCalls] = useState<ToolCall[]>([])
 
-  /**
-   * Refresh the sessions list
-   */
+  const [useFloyd4, setUseFloyd4] = useState(() => {
+    const saved = localStorage.getItem('floyd_use_floyd4')
+    if (saved === null) return true
+    return saved === 'true'
+  })
+  const [floydConfig, setFloydConfig] = useState<{
+    available: boolean
+    binaryPath: string
+    models: Array<{ id: string; name: string; flag: string }>
+    flags: Array<{ id: string; name: string; flag: string; description: string }>
+    defaultModel: string
+    defaultFlags: string[]
+    promptLoaded: boolean
+    activeSession: { sessionId: string; pid: number; uptime: number } | null
+  } | null>(null)
+
+  const toggleFloyd4Mode = useCallback((enabled: boolean) => {
+    setUseFloyd4(enabled)
+    localStorage.setItem('floyd_use_floyd4', String(enabled))
+  }, [])
+
+  const getFloydConfig = useCallback(async () => {
+    try {
+      const configData = await client.current.getFloydConfig()
+      setFloydConfig(configData)
+      return configData
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to get Floyd4 config'
+      setError(message)
+      throw err
+    }
+  }, [])
+
+  const startFloyd4Chat = useCallback(async (options: { model?: string; flags?: string[] } = {}) => {
+    try {
+      const result = await client.current.startFloydChat(options)
+      return result
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to start Floyd4'
+      setError(message)
+      throw err
+    }
+  }, [])
+
+  const sendFloydMessage = useCallback(async (message: string, options?: { model?: string; flags?: string[] }) => {
+    setStreaming(true)
+    streamingContentRef.current = ''
+    setStreamingContent('')
+    setError(null)
+
+    try {
+      const result = await client.current.sendFloydMessage(message, options?.model)
+
+      streamingContentRef.current = result.output
+      setStreamingContent(result.output)
+      setStreaming(false)
+
+      return result
+    } catch (err: unknown) {
+      const messageText = err instanceof Error ? err.message : 'Failed to send Floyd4 message'
+      setError(messageText)
+      setStreaming(false)
+      throw err
+    }
+  }, [])
+
+  const stopFloyd4Chat = useCallback(async () => {
+    try {
+      const result = await client.current.stopFloydChat()
+      return result
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to stop Floyd4'
+      setError(message)
+      throw err
+    }
+  }, [])
+
   const refreshSessions = useCallback(async () => {
     try {
       const sessionList = await client.current.getSessions()
       setSessions(sessionList)
 
-      // Update current session if it exists in the list
       if (currentSession) {
         const updated = sessionList.find((s: Session) => s.id === currentSession.id)
         if (updated) {
@@ -82,9 +149,6 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
     }
   }, [currentSession])
 
-  /**
-   * Connect to the Floyd server
-   */
   const connect = useCallback(async (newConfig?: FloydServerConfig) => {
     setConnecting(true)
     setError(null)
@@ -99,10 +163,16 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
       setConnected(true)
       setConnecting(false)
 
-      // Load sessions
-      await refreshSessions()
+      const sessionList = await client.current.getSessions()
+      setSessions(sessionList)
 
-      // Load providers
+      if (currentSession) {
+        const updated = sessionList.find((s: Session) => s.id === currentSession.id)
+        if (updated) {
+          setCurrentSession(updated)
+        }
+      }
+
       const providersData = await client.current.getProviders()
       setProviders(providersData)
     } catch (err: unknown) {
@@ -111,28 +181,22 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
       setConnected(false)
       setConnecting(false)
     }
-  }, [refreshSessions])
+  }, [currentSession])
 
-  /**
-   * Disconnect from the server
-   */
   const disconnect = useCallback(() => {
-    client.current.cancelRequest()
+    client.current.disconnect()
     setConnected(false)
     setHealth(null)
     setCurrentSession(null)
     setSessions([])
   }, [])
 
-  /**
-   * Create a new session
-   */
   const createSession = useCallback(async () => {
     try {
-      const session = await client.current.createSession()
-      setSessions((prev: Session[]) => [session, ...prev])
-      setCurrentSession(session)
-      return session
+      const sessionData = await client.current.createSession()
+      setSessions((prev: Session[]) => [sessionData, ...prev])
+      setCurrentSession(sessionData)
+      return sessionData
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to create session'
       setError(message)
@@ -140,13 +204,10 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
     }
   }, [])
 
-  /**
-   * Select a session
-   */
   const selectSession = useCallback(async (id: string) => {
     try {
-      const session = await client.current.getSession(id)
-      setCurrentSession(session)
+      const sessionData = await client.current.getSession(id)
+      setCurrentSession(sessionData)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to load session'
       setError(message)
@@ -154,9 +215,6 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
     }
   }, [])
 
-  /**
-   * Delete a session
-   */
   const deleteSession = useCallback(async (id: string) => {
     try {
       await client.current.deleteSession(id)
@@ -179,11 +237,13 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
     }
   }, [currentSession, sessions])
 
-  /**
-   * Send a message and stream the response
-   */
   const sendMessage = useCallback(async (message: string) => {
     if (!currentSession || streaming) return
+
+    if (useFloyd4) {
+      await sendFloydMessage(message)
+      return
+    }
 
     setStreaming(true)
     streamingContentRef.current = ''
@@ -208,15 +268,13 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
             prev.map((tc: ToolCall) =>
               tc.id === id
                 ? { ...tc, result, success, isExecuting: false }
-                : tc
-            )
+                : tc,
+            ),
           )
         },
         onDone: async () => {
           setStreaming(false)
           setActiveToolCalls([])
-          // Don't refresh sessions on every message - too slow
-          // User can manually pull to refresh if needed
         },
         onError: (errMsg: string) => {
           setError(errMsg)
@@ -225,25 +283,19 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
         },
       })
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to send message'
-      setError(message)
+      const messageText = err instanceof Error ? err.message : 'Failed to send message'
+      setError(messageText)
       setStreaming(false)
       setActiveToolCalls([])
     }
-  }, [currentSession, streaming, refreshSessions])
+  }, [currentSession, streaming, useFloyd4, sendFloydMessage])
 
-  /**
-   * Cancel the current request
-   */
   const cancelRequest = useCallback(() => {
     client.current.cancelRequest()
     setStreaming(false)
     setActiveToolCalls([])
   }, [])
 
-  /**
-   * Update the system prompt
-   */
   const updateSystemPrompt = useCallback((prompt: string) => {
     setSystemPrompt(prompt)
     client.current.setConfig({ systemPrompt: prompt })
@@ -270,5 +322,12 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
     cancelRequest,
     refreshSessions,
     setSystemPrompt: updateSystemPrompt,
+    useFloyd4,
+    toggleFloyd4Mode,
+    floydConfig,
+    getFloydConfig,
+    startFloyd4Chat,
+    sendFloydMessage,
+    stopFloyd4Chat,
   }
 }

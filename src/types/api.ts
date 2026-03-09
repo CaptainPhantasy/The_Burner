@@ -132,3 +132,41 @@ export type SSEEvent =
   | SSEImageEvent
   | SSEDoneEvent
   | SSEErrorEvent
+
+// Floyd4 CLI Types
+export interface FloydModel {
+  id: string
+  name: string
+  flag: string
+}
+
+export interface FloydFlag {
+  id: string
+  name: string
+  flag: string
+  description: string
+}
+
+export interface FloydActiveSession {
+  sessionId: string
+  pid: number
+  uptime: number
+}
+
+export interface FloydConfig {
+  available: boolean
+  binaryPath: string
+  models: FloydModel[]
+  flags: FloydFlag[]
+  defaultModel: string
+  defaultFlags: string[]
+  promptLoaded: boolean
+  activeSession: FloydActiveSession | null
+}
+
+export interface FloydMessageResponse {
+  success: boolean
+  output: string
+  isRunning: boolean
+  exitCode: number | null
+}
