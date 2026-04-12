@@ -69,6 +69,9 @@ export default defineConfig({
     strictPort: true,
     host: true,
     allowedHosts: [
+      'floyd-mobile.ngrok.dev',
+      'floyd-api.ngrok.dev',
+      '.ngrok.dev',
       'floyd-mobile.ngrok-free.app',
       '.ngrok-free.app',
       'ngrok-free.app',
