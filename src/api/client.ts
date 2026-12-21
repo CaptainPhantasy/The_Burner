@@ -208,13 +208,13 @@ export class FloydWebSocketClient {
     })
   }
 
-  async streamChat(params: Record<string, unknown>, callbacks: StreamCallbacks): Promise<() => void> {
+  async streamChat(params: Record<string, unknown>, callbacks: StreamCallbacks, id = randomId('stream'), isActive = () => true): Promise<() => void> {
     await this.connect()
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       throw new Error('WebSocket is not connected')
     }
 
-    const id = randomId('stream')
+    if (!isActive()) return () => {}
 
     return new Promise((resolve) => {
       this.streamCallbacks.set(id, callbacks)
@@ -237,6 +237,7 @@ export class FloydWebSocketClient {
 
   cancelStream(id: string): void {
     this.streamCallbacks.delete(id)
+    this.subscribers.get(`stream-complete:${id}`)?.forEach(listener => listener({ type: 'done' }))
   }
 
   subscribe(event: string, callback: (payload: unknown) => void): () => void {
@@ -673,7 +674,7 @@ export class FloydAPIClient {
       throw new Error('WebSocket transport not initialized')
     }
 
-    const streamId = randomId('client_stream')
+    const streamId = randomId('stream')
     this.activeStreamId = streamId
 
     const wrapped: StreamCallbacks = {
@@ -688,7 +689,7 @@ export class FloydAPIClient {
       },
     }
 
-    return this.wsClient.streamChat(params, wrapped)
+    return this.wsClient.streamChat(params, wrapped, streamId, () => this.activeStreamId === streamId)
   }
 
   private async fetch(path: string, options?: RequestInit): Promise<unknown> {
