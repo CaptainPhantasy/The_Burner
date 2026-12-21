@@ -88,10 +88,8 @@ function App() {
 
   // Send message
   const handleSendMessage = useCallback(async (message: string) => {
-    if (!api.currentSession) {
-      await api.createSession()
-    }
-    await api.sendMessage(message)
+    const session = api.currentSession ?? await api.createSession()
+    if (session) await api.sendMessage(message, session)
   }, [api])
 
   const handleSend = useCallback(() => {

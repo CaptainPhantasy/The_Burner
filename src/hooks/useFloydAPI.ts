@@ -31,7 +31,7 @@ export interface UseFloydAPIResult {
   createSession: () => Promise<Session | null>
   selectSession: (id: string) => Promise<void>
   deleteSession: (id: string) => Promise<void>
-  sendMessage: (message: string) => Promise<void>
+  sendMessage: (message: string, session?: Session) => Promise<void>
   cancelRequest: () => void
   refreshSessions: () => Promise<void>
   setSystemPrompt: (prompt: string) => void
@@ -99,7 +99,7 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
     }
   }, [])
 
-  const sendFloydMessage = useCallback(async (message: string, options?: { model?: string; flags?: string[] }) => {
+  const sendFloydMessage = useCallback(async (message: string, options?: { model?: string; flags?: string[]; sessionId?: string }) => {
     setStreaming(true)
     streamingContentRef.current = ''
     setStreamingContent('')
@@ -108,6 +108,13 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
     try {
       const result = await client.current.sendFloydMessage(message, options?.model)
 
+      const id = options?.sessionId ?? currentSession?.id
+      const append = (s: Session): Session => s.id !== id ? s : {
+        ...s, updated: Date.now(), messages: [...(s.messages ?? []),
+          { role: 'user', content: message }, { role: 'assistant', content: result.output }],
+      }
+      setSessions(previous => previous.map(append))
+      setCurrentSession(previous => previous && append(previous))
       streamingContentRef.current = result.output
       setStreamingContent(result.output)
       setStreaming(false)
@@ -119,7 +126,7 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
       setStreaming(false)
       throw err
     }
-  }, [])
+  }, [currentSession])
 
   const stopFloyd4Chat = useCallback(async () => {
     try {
@@ -237,11 +244,11 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
     }
   }, [currentSession, sessions])
 
-  const sendMessage = useCallback(async (message: string) => {
-    if (!currentSession || streaming) return
+  const sendMessage = useCallback(async (message: string, session = currentSession) => {
+    if (!session || streaming) return
 
     if (useFloyd4) {
-      await sendFloydMessage(message)
+      await sendFloydMessage(message, { sessionId: session.id })
       return
     }
 
@@ -252,7 +259,7 @@ export function useFloydAPI(config?: FloydServerConfig): UseFloydAPIResult {
     setError(null)
 
     try {
-      await client.current.sendMessageStream(currentSession.id, message, {
+      await client.current.sendMessageStream(session.id, message, {
         onText: (text: string) => {
           streamingContentRef.current += text
           setStreamingContent(streamingContentRef.current)

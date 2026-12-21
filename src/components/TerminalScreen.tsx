@@ -18,7 +18,7 @@ export function TerminalScreen({ isConnected, serverUrl }: TerminalScreenProps) 
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [isConnecting, setIsConnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const inputSubscription = useRef<{ dispose(): void } | null>(null)
 
   useEffect(() => {
     if (!terminalRef.current || xtermRef.current) return
@@ -112,7 +112,8 @@ export function TerminalScreen({ isConnected, serverUrl }: TerminalScreenProps) 
       setSessionId(sid)
       xtermRef.current.clear()
 
-      xtermRef.current.onData(async (input) => {
+      inputSubscription.current?.dispose()
+      inputSubscription.current = xtermRef.current.onData(async (input) => {
         try {
           await fetch(`${httpUrl}/api/cli/interact/${sid}`, {
             method: 'POST',
@@ -123,9 +124,6 @@ export function TerminalScreen({ isConnected, serverUrl }: TerminalScreenProps) 
           console.error('Error sending input:', err)
         }
       })
-
-      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current)
-      pollIntervalRef.current = setInterval(() => pollOutput(sid), 500)
 
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to connect'
@@ -148,10 +146,8 @@ export function TerminalScreen({ isConnected, serverUrl }: TerminalScreenProps) 
     } catch (err) {
       console.error('Error stopping session:', err)
     } finally {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current)
-        pollIntervalRef.current = null
-      }
+      inputSubscription.current?.dispose()
+      inputSubscription.current = null
       setSessionId(null)
       if (xtermRef.current) {
         xtermRef.current.write('\r\nSession terminated.\r\n')
@@ -160,15 +156,14 @@ export function TerminalScreen({ isConnected, serverUrl }: TerminalScreenProps) 
   }, [sessionId, httpUrl])
 
   useEffect(() => {
-    return () => {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current)
-      }
-      if (sessionId) {
-        stopSession()
-      }
-    }
-  }, [sessionId, stopSession])
+    if (!sessionId || !httpUrl) return
+    const timer = setInterval(() => pollOutput(sessionId), 500)
+    return () => clearInterval(timer)
+  }, [sessionId, httpUrl, pollOutput])
+
+  const stopOnUnmount = useRef(stopSession)
+  useEffect(() => { stopOnUnmount.current = stopSession }, [stopSession])
+  useEffect(() => () => { void stopOnUnmount.current() }, [])
 
   return (
     <div className="screen-container terminal-screen">
