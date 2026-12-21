@@ -49,24 +49,82 @@ export function ChatScreen({
 
   const showWelcome = messages.length === 0 && !streaming
 
+  // Terminal colors - Charmed Bracelet Crush theme
+  const terminalColors = {
+    background: '#0d0d12',        // Deep dark terminal bg
+    frameBg: '#1a1a24',           // Slightly lighter for frame
+    titleBar: '#12121a',          // Title bar bg
+    border: '#6b4c9a',            // Purple border - Charmed Bracelet Crush
+    accent: '#bb9ac8',            // Light purple accent
+    text: '#c0caf5',              // Tokio Night text
+    userBubble: '#cba6f7',        // Purple user messages
+    assistantText: '#a9b1d6',     // Tokio Night muted
+    green: '#9ece6a',             // Green for success
+    cyan: '#7dcfff',              // Cyan for highlights
+    red: '#f7768e',               // Red for errors
+    yellow: '#e0af68',            // Yellow for warnings
+  }
+
   return (
     <div className="chat-screen" style={{
       display: 'flex',
       flexDirection: 'column',
-      height: '100vh',
-      overflow: 'hidden',
+      minHeight: '80dvh',
+      flex: 1,
+      padding: '0.5rem',
     }}>
-      <div
-        className="messages-area"
-        style={{
-          flex: 1,
-          overflowY: showWelcome ? 'hidden' : 'auto',
-          padding: '1rem',
-          paddingTop: showWelcome ? '50vh' : '45vh',
-          paddingBottom: showWelcome ? '0' : '10rem',
-          height: '100vh',
-        }}
-      >
+      {/* Terminal Frame */}
+      <div style={{
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        background: terminalColors.background,
+        borderRadius: '12px',
+        border: `1px solid ${terminalColors.border}`,
+        overflow: 'hidden',
+        boxShadow: '0 4px 20px rgba(107, 76, 154, 0.3)',
+        minHeight: 0,
+      }}>
+        {/* Terminal Title Bar */}
+        <div style={{
+          background: terminalColors.titleBar,
+          padding: '0.5rem 1rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          borderBottom: `1px solid ${terminalColors.border}`,
+          flexShrink: 0,
+        }}>
+          {/* Window Controls */}
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#f7768e' }} />
+            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#e0af68' }} />
+            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#9ece6a' }} />
+          </div>
+          <div style={{
+            flex: 1,
+            textAlign: 'center',
+            fontSize: '0.7rem',
+            color: terminalColors.accent,
+            fontFamily: 'monospace',
+            letterSpacing: '1px',
+          }}>
+            ▲ FLOYD TERMINAL
+          </div>
+        </div>
+
+        {/* Messages Area */}
+        <div
+          className="messages-area"
+          style={{
+            flex: 1,
+            overflowY: showWelcome ? 'hidden' : 'auto',
+            padding: '0.75rem',
+            paddingBottom: showWelcome ? '0' : '1rem',
+            background: terminalColors.background,
+            minHeight: 0,
+          }}
+        >
         {showWelcome && (
           <div className="welcome-message" style={{
             textAlign: 'center',
@@ -150,6 +208,7 @@ export function ChatScreen({
         )}
 
         <div ref={messagesEndRef} />
+      </div>
       </div>
     </div>
   )

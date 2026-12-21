@@ -8,6 +8,10 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  
+  /* Mobile viewport fixes for URL bar auto-hide */
+  --viewport-height: 100dvh;
+  --viewport-width: 100dvw;
 }
 
 * {
@@ -16,14 +20,23 @@
   padding: 0;
 }
 
+html, body {
+  height: 100dvh;
+  height: 100svh;
+  overflow: hidden;
+}
+
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
+  min-height: 100svh;
   background-image: url('/mobile_background.png');
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
   background-attachment: fixed;
+  /* Enable momentum scrolling on iOS */
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Responsive background adjustments for different screen sizes */
@@ -42,5 +55,19 @@ body {
 }
 
 #root {
-  min-height: 100vh;
+  min-height: 100dvh;
+  min-height: 100svh;
+  height: 100dvh;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* App container full viewport */
+.app {
+  height: 100dvh;
+  height: 100svh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }

@@ -13,39 +13,67 @@ interface ChatMessageProps {
 export function ChatMessage({ message, isStreaming }: ChatMessageProps) {
   const isUser = message.role === 'user'
 
+  // Tokio Night + Charmed Bracelet Crush inspired colors
+  const terminalColors = {
+    userBubble: '#cba6f7',        // Purple - Charmed Bracelet Crush
+    userText: '#1a1a24',          // Dark text on purple
+    assistantBg: 'transparent',   // Transparent for assistant
+    assistantText: '#c0caf5',     // Tokio Night text
+    accent: '#bb9ac8',            // Light purple accent
+    dim: '#565f89',               // Muted text
+  }
+
   return (
     <div
       className={`chat-message ${isUser ? 'user-message' : 'assistant-message'}`}
       style={{
         display: 'flex',
         justifyContent: isUser ? 'flex-end' : 'flex-start',
-        marginBottom: '1rem',
+        marginBottom: '0.75rem',
+        fontFamily: '"Fira Code", "SF Mono", Monaco, monospace',
+        fontSize: '0.8rem',
       }}
     >
       <div
         className="message-bubble"
         style={{
-          maxWidth: '80%',
-          padding: '0.75rem 1rem',
-          borderRadius: '12px',
-          background: isUser ? '#667eea' : 'rgba(255, 255, 255, 0.95)',
-          color: isUser ? 'white' : '#1f2937',
+          maxWidth: '85%',
+          padding: '0.6rem 0.8rem',
+          borderRadius: '6px',
+          background: isUser ? terminalColors.userBubble : terminalColors.assistantBg,
+          color: isUser ? terminalColors.userText : terminalColors.assistantText,
+          border: isUser ? 'none' : `1px solid ${terminalColors.dim}22`,
           ...(isUser ? {} : {
-            borderBottomLeftRadius: '4px',
+            borderBottomLeftRadius: '2px',
           }),
           ...(isStreaming ? {
-            borderBottomRightRadius: '4px',
+            borderBottomRightRadius: '2px',
           } : {}),
         }}
       >
-        <div className="message-content" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+        {!isUser && (
+          <div style={{
+            fontSize: '0.6rem',
+            color: terminalColors.accent,
+            marginBottom: '0.25rem',
+            fontWeight: '600',
+          }}>
+            ▶ FLOYD
+          </div>
+        )}
+        <div className="message-content" style={{ 
+          whiteSpace: 'pre-wrap', 
+          wordBreak: 'break-word',
+          lineHeight: '1.5',
+        }}>
           {message.content}
         </div>
         {message.timestamp && (
           <div className="message-timestamp" style={{
-            fontSize: '0.65rem',
-            opacity: 0.6,
+            fontSize: '0.55rem',
+            color: terminalColors.dim,
             marginTop: '0.25rem',
+            textAlign: 'right',
           }}>
             {new Date(message.timestamp).toLocaleTimeString([], {
               hour: '2-digit',
