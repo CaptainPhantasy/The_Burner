@@ -1,12 +1,12 @@
 /**
  * Bottom Navigation Bar Component
- * Mobile-friendly tab navigation
+ * Mobile-friendly unified bottom control center with action bar and navigation
+ * Auto-hides after inactivity in chat mode
  */
 
 interface NavItem {
   id: string
   label: string
-  icon: string
 }
 
 interface BottomNavProps {
@@ -14,93 +14,111 @@ interface BottomNavProps {
   onTabChange: (tab: string) => void
   isConnected: boolean
   onNewChat?: () => void
+  input?: string
+  onInputChange?: (value: string) => void
+  onSend?: () => void
+  onVoiceStart?: () => void
+  isListening?: boolean
+  isVoiceSupported?: boolean
+  streaming?: boolean
+  onCancel?: () => void
+  visible?: boolean
+  onShowNav?: () => void
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'chat', label: 'Chat', icon: '💬' },
-  { id: 'sessions', label: 'Sessions', icon: '📋' },
-  { id: 'settings', label: 'Settings', icon: '⚙️' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'sessions', label: 'Sessions' },
+  { id: 'browork', label: 'Browork' },
+  { id: 'terminal', label: 'Term' },
+  { id: 'actions', label: 'Actions' },
+  { id: 'settings', label: 'Settings' },
 ]
 
-export function BottomNav({ activeTab, onTabChange, isConnected, onNewChat }: BottomNavProps) {
+export function BottomNav({
+  activeTab,
+  onTabChange,
+  isConnected,
+  onNewChat,
+  input = '',
+  onInputChange,
+  onSend,
+  onVoiceStart,
+  isListening = false,
+  isVoiceSupported = false,
+  streaming = false,
+  onCancel,
+  visible = true,
+  onShowNav,
+}: BottomNavProps) {
   return (
-    <>
-      {/* Floating Action Button for New Chat */}
-      {activeTab === 'chat' && onNewChat && (
-        <button
-          onClick={onNewChat}
-          className="fab-new-chat"
-          style={{
-            position: 'fixed',
-            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 5rem)',
-            right: '1rem',
-            width: '3.5rem',
-            height: '3.5rem',
-            borderRadius: '50%',
-            background: isConnected ? '#667eea' : '#9ca3af',
-            color: 'white',
-            border: 'none',
-            cursor: isConnected ? 'pointer' : 'not-allowed',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '1.5rem',
-            boxShadow: '0 4px 12px rgba(102, 126, 234, 0.4)',
-            zIndex: 10,
-          }}
-          disabled={!isConnected}
-          aria-label="New chat"
-        >
-          +
-        </button>
+    <div 
+      className="bottom-control-center"
+      style={{
+        transform: visible ? 'translateY(0)' : 'translateY(100%)',
+        transition: 'transform 0.3s ease',
+      }}
+      onTouchStart={onShowNav}
+      onClick={onShowNav}
+    >
+      {activeTab === 'chat' && (
+        <div className="action-bar">
+          {isVoiceSupported && (
+            <button
+              onClick={onVoiceStart}
+              disabled={!isConnected || streaming}
+              className="mic-button"
+              aria-label={isListening ? 'Stop recording' : 'Start voice input'}
+            >
+              {isListening ? '🛑' : '🎤'}
+            </button>
+          )}
+
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => onInputChange?.(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                onSend?.()
+              }
+            }}
+            placeholder=">>>>>>>>>>>>"
+            disabled={!isConnected || streaming}
+            className="chat-input"
+          />
+
+          {streaming ? (
+            <button
+              onClick={onCancel}
+              className="action-button stop-button"
+            >
+              ■
+            </button>
+          ) : (
+            <button
+              onClick={onNewChat}
+              disabled={!isConnected}
+              className="action-button add-button"
+            >
+              +
+            </button>
+          )}
+        </div>
       )}
 
-      {/* Bottom Tab Bar */}
-      <nav
-        className="bottom-nav"
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          background: 'rgba(255, 255, 255, 0.95)',
-          backdropFilter: 'blur(10px)',
-          borderTop: '1px solid #e5e7eb',
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-          display: 'flex',
-          justifyContent: 'space-around',
-          padding: '0.5rem 0',
-          zIndex: 5,
-        }}
-      >
+      <nav className="bottom-nav">
         {NAV_ITEMS.map((item) => (
           <button
             key={item.id}
             onClick={() => onTabChange(item.id)}
             className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '0.25rem',
-              padding: '0.5rem 1rem',
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: activeTab === item.id ? '#667eea' : '#6b7280',
-              fontSize: '0.65rem',
-              transition: 'color 0.2s',
-            }}
-            aria-label={item.label}
-            aria-current={activeTab === item.id ? 'page' : undefined}
           >
-            <span className="nav-icon" style={{ fontSize: '1.5rem' }}>
-              {item.icon}
-            </span>
-            <span className="nav-label">{item.label}</span>
+            {item.label}
           </button>
         ))}
       </nav>
-    </>
+    </div>
   )
 }

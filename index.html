@@ -2,16 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
     <meta name="description" content="Floyd AI Coding Assistant - Mobile Progressive Web App for AI-powered development on the go" />
-    <meta name="theme-color" content="#667eea" />
+    <meta name="theme-color" content="#2d0a0a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Floyd" />
 
     <!-- Favicons -->
-    <link rel="icon" type="image/svg+xml" href="/floyd-icon.svg" />
-    <link rel="apple-touch-icon" href="/icon-192.svg" />
+    <link rel="icon" type="image/png" href="/floyd-icon.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
 
     <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -29,23 +29,30 @@
 
     <!-- Critical CSS for loading state -->
     <style>
-      #root {
-        min-height: 100vh;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      html, body, #root {
+        min-height: 100dvh;
+        min-height: 100svh;
+        height: 100dvh;
+        height: 100svh;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
       }
       .loading {
         display: flex;
         align-items: center;
         justify-content: center;
-        min-height: 100vh;
-        color: white;
+        min-height: 100dvh;
+        min-height: 100svh;
+        color: #00f2ff;
         font-family: system-ui, -apple-system, sans-serif;
+        background: #0d0d12;
       }
       .loading-spinner {
         width: 40px;
         height: 40px;
-        border: 3px solid rgba(255,255,255,0.3);
-        border-top-color: white;
+        border: 3px solid rgba(0, 242, 255, 0.3);
+        border-top-color: #00f2ff;
         border-radius: 50%;
         animation: spin 1s linear infinite;
       }

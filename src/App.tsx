@@ -1,18 +1,24 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useFloydAPI } from './hooks/useFloydAPI'
 import { useOnlineStatus } from './hooks/useOnlineStatus'
+import { useVoiceInput } from './hooks/useVoiceInput'
 import { BottomNav } from './components/BottomNav'
 import { ChatScreen } from './components/ChatScreen'
 import { SessionsScreen } from './components/SessionsScreen'
 import { SettingsScreen } from './components/SettingsScreen'
+import { BroworkScreen } from './components/BroworkScreen'
+import { TerminalScreen } from './components/TerminalScreen'
+import { ActionsScreen } from './components/ActionsScreen'
 import { ServiceWorkerUpdateBanner } from './components/ServiceWorkerUpdateBanner'
-import { PRESETS } from './components/SettingsScreen'
 import { formatVersion, APP_VERSION } from './utils/version'
 import './App.css'
 
+// Default system prompt - simple wake-up trigger
+// Floyd4 will read full rules from SUPERCACHE on initialization
+const DEFAULT_SYSTEM_PROMPT = `Wake-up protocol: Initialize Floyd v4.0.0. Mount SUPERCACHE, load project context, verify identity, then write boot summary.`
+
 function App() {
-  // Server configuration (stored in localStorage)
-  const defaultUrl = import.meta.env.VITE_FLOYD_API_URL || 'http://192.168.1.215:3001'
+  const defaultUrl = import.meta.env.VITE_FLOYD_API_URL || ''
   const [serverUrl, setServerUrlState] = useState(() => {
     return localStorage.getItem('floyd_server_url') || defaultUrl
   })
@@ -22,20 +28,25 @@ function App() {
     localStorage.setItem('floyd_server_url', url)
   }, [])
 
-  // Load system prompt from localStorage
-  const savedSystemPrompt = localStorage.getItem('floyd_system_prompt') || PRESETS[0].prompt
+  const savedSystemPrompt = localStorage.getItem('floyd_system_prompt') || DEFAULT_SYSTEM_PROMPT
 
-  // Floyd API hook
   const api = useFloydAPI({ baseUrl: serverUrl, systemPrompt: savedSystemPrompt })
 
-  // Navigation
   const [activeTab, setActiveTab] = useState('chat')
+  
+  // Auto-hide states for immersive mode
+  const [headerVisible, setHeaderVisible] = useState(true)
+  const [navVisible, setNavVisible] = useState(true)
+  const [lastScrollY, setLastScrollY] = useState(0)
+  const navTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Service worker updates
   const [showSWUpdate, setShowSWUpdate] = useState(false)
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null)
 
   const isOnline = useOnlineStatus()
+
+  const [input, setInput] = useState('')
+  const { isListening, isSupported, startListening, stopListening } = useVoiceInput()
 
   // Listen for service worker updates
   useEffect(() => {
@@ -78,13 +89,29 @@ function App() {
   // Send message
   const handleSendMessage = useCallback(async (message: string) => {
     if (!api.currentSession) {
-      // Create session if none exists
       await api.createSession()
     }
     await api.sendMessage(message)
   }, [api])
 
-  // Apply service worker update
+  const handleSend = useCallback(() => {
+    if (input.trim() && api.connected && !api.streaming) {
+      handleSendMessage(input.trim())
+      setInput('')
+    }
+  }, [input, api.connected, api.streaming, handleSendMessage])
+
+  const handleVoiceStart = useCallback(() => {
+    if (isListening) {
+      stopListening()
+    } else {
+      startListening(
+        (text) => setInput(prev => prev + text),
+        (error) => console.error('Voice error:', error)
+      )
+    }
+  }, [isListening, startListening, stopListening])
+
   const applySWUpdate = useCallback(() => {
     if (waitingWorker) {
       waitingWorker.addEventListener('controlling', () => {
@@ -94,16 +121,60 @@ function App() {
     }
   }, [waitingWorker])
 
-  // Connection status text
-  const connectionStatus = api.connecting
-    ? 'Connecting...'
-    : api.connected
-    ? 'Connected'
-    : 'Disconnected'
+  // Auto-hide header on scroll down, show on scroll up
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY
+      if (currentScrollY > lastScrollY && currentScrollY > 50) {
+        setHeaderVisible(false)
+      } else if (currentScrollY < lastScrollY - 10) {
+        setHeaderVisible(true)
+      }
+      setLastScrollY(currentScrollY)
+    }
+    
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [lastScrollY])
+
+  // Auto-hide nav after 3 seconds of inactivity (only in chat mode)
+  useEffect(() => {
+    if (activeTab !== 'chat') {
+      setNavVisible(true)
+      return
+    }
+    
+    const hideNav = () => {
+      if (!api.streaming) {
+        setNavVisible(false)
+      }
+    }
+    
+    // Clear existing timeout
+    if (navTimeoutRef.current) {
+      clearTimeout(navTimeoutRef.current)
+    }
+    
+    // Set new timeout
+    navTimeoutRef.current = setTimeout(hideNav, 3000)
+    
+    return () => {
+      if (navTimeoutRef.current) {
+        clearTimeout(navTimeoutRef.current)
+      }
+    }
+  }, [activeTab, api.streaming])
+
+  // Show nav on any interaction
+  const showNav = useCallback(() => {
+    setNavVisible(true)
+    if (navTimeoutRef.current) {
+      clearTimeout(navTimeoutRef.current)
+    }
+  }, [])
 
   return (
     <div className="app">
-      {/* Service Worker Update Banner */}
       {showSWUpdate && (
         <ServiceWorkerUpdateBanner
           onApplyUpdate={applySWUpdate}
@@ -111,52 +182,18 @@ function App() {
         />
       )}
 
-      {/* Header */}
-      <header className="header" style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 10,
-        background: 'rgba(0, 0, 0, 0.2)',
-        backdropFilter: 'blur(10px)',
-        padding: '1rem',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
+      <header className="top-header" style={{
+        transform: headerVisible ? 'translateY(0)' : 'translateY(-100%)',
+        transition: 'transform 0.3s ease',
       }}>
-        <h1 style={{
-          fontSize: '1.25rem',
-          fontWeight: '700',
-          color: 'white',
-          margin: 0,
-        }}>
-          Floyd Mobile
-        </h1>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <span
-            className={`status ${api.connected ? 'online' : 'offline'}`}
-            style={{
-              fontSize: '0.75rem',
-              padding: '0.25rem 0.75rem',
-              borderRadius: '999px',
-              fontWeight: '500',
-            }}
-          >
-            {api.connecting ? '○' : (api.connected ? '●' : '○')} {connectionStatus}
+        <div className="header-left">
+          <span className="floyd-text">FLOYD</span>
+          <span className="header-subtitle"> Mobile</span>
+        </div>
+        <div className="header-right">
+          <span className={`status-pill ${api.connected ? 'connected' : 'disconnected'}`}>
+            <span className="status-dot">●</span>
           </span>
-          {!isOnline && (
-            <span
-              className="status offline"
-              style={{
-                fontSize: '0.75rem',
-                padding: '0.25rem 0.75rem',
-                borderRadius: '999px',
-                fontWeight: '500',
-              }}
-            >
-              Offline
-            </span>
-          )}
         </div>
       </header>
 
@@ -177,6 +214,7 @@ function App() {
         >
           <span>{api.error}</span>
           <button
+            type="button"
             onClick={() => api.disconnect()}
             style={{
               background: 'transparent',
@@ -205,6 +243,12 @@ function App() {
             onCancel={api.cancelRequest}
             isConnected={api.connected}
             isOnline={isOnline}
+            input={input}
+            onInputChange={setInput}
+            onSend={handleSend}
+            onVoiceStart={handleVoiceStart}
+            isListening={isListening}
+            isVoiceSupported={isSupported}
           />
         )}
 
@@ -216,6 +260,27 @@ function App() {
             onCreateSession={handleCreateSession}
             onDeleteSession={handleDeleteSession}
             isConnected={api.connected}
+          />
+        )}
+
+        {activeTab === 'browork' && (
+          <BroworkScreen
+            isConnected={api.connected}
+            serverUrl={serverUrl}
+          />
+        )}
+
+        {activeTab === 'terminal' && (
+          <TerminalScreen
+            isConnected={api.connected}
+            serverUrl={serverUrl}
+          />
+        )}
+
+        {activeTab === 'actions' && (
+          <ActionsScreen
+            isConnected={api.connected}
+            serverUrl={serverUrl}
           />
         )}
 
@@ -237,15 +302,52 @@ function App() {
         )}
       </main>
 
-      {/* Bottom Navigation */}
       <BottomNav
         activeTab={activeTab}
         onTabChange={setActiveTab}
         isConnected={api.connected}
         onNewChat={handleCreateSession}
+        input={input}
+        onInputChange={(v) => { showNav(); setInput(v); }}
+        onSend={() => { showNav(); handleSend(); }}
+        onVoiceStart={() => { showNav(); handleVoiceStart(); }}
+        isListening={isListening}
+        isVoiceSupported={isSupported}
+        streaming={api.streaming}
+        onCancel={api.cancelRequest}
+        visible={navVisible}
+        onShowNav={showNav}
       />
 
-      {/* Footer */}
+      {/* Small recall button when nav is hidden */}
+      {!navVisible && activeTab === 'chat' && (
+        <button
+          type="button"
+          onClick={showNav}
+          style={{
+            position: 'fixed',
+            bottom: '1rem',
+            right: '1rem',
+            width: '3rem',
+            height: '3rem',
+            borderRadius: '50%',
+            background: 'rgba(107, 76, 154, 0.9)',
+            border: '2px solid #6b4c9a',
+            color: '#bb9ac8',
+            fontSize: '1.25rem',
+            cursor: 'pointer',
+            zIndex: 100,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.3)',
+          }}
+          aria-label="Show controls"
+        >
+          ▲
+        </button>
+      )}
+
       <footer
         className="footer"
         style={{
